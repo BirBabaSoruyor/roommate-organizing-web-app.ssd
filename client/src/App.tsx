@@ -491,8 +491,26 @@ export default function App() {
   }
 
   // 3. MAIN DASHBOARD
-  const totalExpenses = expenses.reduce((sum, item) => sum + item.amount, 0);
-
+const balancesByRoommate = apartment.roommates
+    .filter((rm) => rm.id !== user.id)
+    .map((rm) => {
+      const balance = expenses.reduce((acc, ex) => {
+        if (ex.paidById === user.id) {
+          const theyOweMe = ex.splits
+            .filter((s) => s.roommateId === rm.id && !s.settled)
+            .reduce((sum, s) => sum + s.amount, 0);
+          return acc + theyOweMe;
+        }
+        if (ex.paidById === rm.id) {
+          const iOweThem = ex.splits
+            .filter((s) => s.roommateId === user.id && !s.settled)
+            .reduce((sum, s) => sum + s.amount, 0);
+          return acc - iOweThem;
+        }
+        return acc;
+      }, 0);
+      return { roommate: rm, balance };
+    });
   return (
     <div className="container">
       <div className="header">
@@ -514,7 +532,7 @@ export default function App() {
           Chores ({chores.length})
         </button>
         <button className={`tab-btn ${tab === "expenses" ? "active" : ""}`} onClick={() => setTab("expenses")}>
-          Expenses (${totalExpenses.toFixed(2)})
+Expenses ({expenses.length})
         </button>
         <button className={`tab-btn ${tab === "calendar" ? "active" : ""}`} onClick={() => setTab("calendar")}>
           Calendar ({events.length})
@@ -583,6 +601,35 @@ export default function App() {
 
       {tab === "expenses" && (
         <div className="card">
+	<div style={{ marginBottom: 20 }}>
+            <h3>Balances</h3>
+            <div className="list">
+              {balancesByRoommate.length === 0 && (
+                <p className="muted">No other roommates yet.</p>
+              )}
+              {balancesByRoommate.map(({ roommate, balance }) => (
+                <div key={roommate.id} className="list-item">
+                  <div>
+                    {balance > 0 ? (
+                      <>
+                        <strong>{roommate.name}</strong> owes you{" "}
+                        <strong style={{ color: "#10b981" }}>${balance.toFixed(2)}</strong>
+                      </>
+                    ) : balance < 0 ? (
+                      <>
+                        You owe <strong>{roommate.name}</strong>{" "}
+                        <strong style={{ color: "#ef4444" }}>${Math.abs(balance).toFixed(2)}</strong>
+                      </>
+                    ) : (
+                      <span className="muted">
+                        Settled with <strong>{roommate.name}</strong>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
           <h3>Add Shared Expense</h3>
           <form onSubmit={handleAddExpense} className="form-grid">
             <input
